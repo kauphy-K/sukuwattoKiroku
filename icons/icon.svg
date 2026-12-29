@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="スクワットカウンター">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f766e"/>
+      <stop offset="100%" stop-color="#115e59"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5eead4"/>
+      <stop offset="100%" stop-color="#2dd4bf"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- 背景アーク（カウンターリング） -->
+  <circle cx="256" cy="256" r="186" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="26"/>
+  <path d="M 256 70 A 186 186 0 1 1 92 344" fill="none" stroke="url(#accent)" stroke-width="26" stroke-linecap="round"/>
+  <!-- スクワット中のピクトグラム -->
+  <circle cx="242" cy="148" r="30" fill="#ffffff"/>
+  <path d="M 240 186 L 204 268 L 288 292 L 264 374" fill="none" stroke="#ffffff" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 228 214 L 308 228" fill="none" stroke="#99f6e4" stroke-width="24" stroke-linecap="round"/>
+  <!-- 足元ライン -->
+  <path d="M 196 382 L 326 382" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="14" stroke-linecap="round"/>
+</svg>

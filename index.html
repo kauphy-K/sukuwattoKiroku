@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="description" content="スマホをズボンのポケットに入れて使う、センサー自動カウント・スリープ防止・音通知対応のスクワットカウンターWebアプリ。">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="スクワット">
+  <title>スクワットカウンター</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ヘッダー -->
+    <header class="app-header">
+      <div class="brand">
+        <img src="./icons/icon.svg" alt="" class="brand-icon" width="34" height="34">
+        <div>
+          <h1 class="brand-title">スクワットカウンター</h1>
+          <p class="brand-subtitle">ポケット収納・自動カウント</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="headerSoundBtn" class="icon-btn" type="button" aria-label="通知音の切り替え" aria-pressed="true" title="通知音ON/OFF">
+          <span id="headerSoundIcon" aria-hidden="true">🔊</span>
+          <span id="headerSoundLabel" class="icon-btn-label">音ON</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- タブナビ -->
+    <nav class="tab-nav" role="tablist" aria-label="画面切り替え">
+      <button class="tab-btn is-active" type="button" role="tab" id="tab-measure" aria-selected="true" aria-controls="panel-measure" data-tab="measure">
+        計測
+      </button>
+      <button class="tab-btn" type="button" role="tab" id="tab-history" aria-selected="false" aria-controls="panel-history" data-tab="history">
+        記録
+      </button>
+      <button class="tab-btn" type="button" role="tab" id="tab-guide" aria-selected="false" aria-controls="panel-guide" data-tab="guide">
+        使い方
+      </button>
+    </nav>
+
+    <main class="main-content">
+      <!-- ==================== 計測タブ ==================== -->
+      <section id="panel-measure" class="tab-panel is-active" role="tabpanel" aria-labelledby="tab-measure">
+        <!-- 今日の合計サマリー -->
+        <div class="today-banner" aria-live="polite">
+          <div class="today-banner-left">
+            <span class="today-label">今日の合計</span>
+            <span id="todayDateLabel" class="today-date">----/--/--</span>
+          </div>
+          <div class="today-banner-right">
+            <div class="today-stat">
+              <strong id="todayRepsValue">0</strong>
+              <span>回</span>
+            </div>
+            <div class="today-divider" aria-hidden="true"></div>
+            <div class="today-stat today-stat-kcal">
+              <strong id="todayKcalValue">0.0</strong>
+              <span>kcal</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ステータスチップ -->
+        <div class="status-chips" aria-label="端末の状態">
+          <span id="sensorChip" class="chip chip-neutral">
+            <span class="chip-dot" aria-hidden="true"></span>
+            <span id="sensorChipText">センサー: 待機</span>
+          </span>
+          <span id="wakeLockChip" class="chip chip-neutral">
+            <span class="chip-dot" aria-hidden="true"></span>
+            <span id="wakeLockChipText">スリープ防止: OFF</span>
+          </span>
+        </div>
+
+        <!-- メインカウンターカード -->
+        <div id="counterCard" class="card counter-card">
+          <div class="phase-row">
+            <span id="phaseBadge" class="phase-badge">待機中</span>
+            <button id="lockScreenBtn" class="lock-trigger-btn" type="button" disabled>
+              <span aria-hidden="true">🔒</span> 誤操作ロック
+            </button>
+          </div>
+
+          <div class="ring-wrapper">
+            <svg class="progress-ring" viewBox="0 0 240 240" aria-hidden="true">
+              <circle class="ring-track" cx="120" cy="120" r="102"></circle>
+              <circle id="progressRingFill" class="ring-fill" cx="120" cy="120" r="102"></circle>
+            </svg>
+            <div class="ring-center">
+              <div id="countdownNotice" class="countdown-notice" hidden></div>
+              <div id="sessionRepsDisplay" class="count-number" aria-live="assertive" aria-atomic="true">0</div>
+              <div class="count-target">目標 <span id="targetDisplay">20</span> 回</div>
+              <div id="remainingText" class="remaining-text">あと 20 回</div>
+            </div>
+          </div>
+
+          <div class="session-metrics">
+            <div class="metric-box">
+              <span class="metric-label">今回の消費目安</span>
+              <span class="metric-value"><strong id="sessionKcalDisplay">0.0</strong> kcal</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">現在の傾き</span>
+              <span class="metric-value"><strong id="currentAngleDisplay">--</strong>°</span>
+            </div>
+          </div>
+
+          <!-- 傾きゲージ（ヒステリシス閾値可視化） -->
+          <div class="tilt-meter" aria-label="太ももの傾きゲージ">
+            <div class="tilt-meter-header">
+              <span>基準からの角度変化</span>
+              <span id="tiltStateLabel" class="tilt-state">未計測</span>
+            </div>
+            <div class="tilt-bar-track">
+              <div id="tiltBarFill" class="tilt-bar-fill"></div>
+              <div id="upThresholdMarker" class="threshold-marker marker-up" title="戻り閾値"></div>
+              <div id="downThresholdMarker" class="threshold-marker marker-down" title="しゃがみ閾値"></div>
+            </div>
+            <div class="tilt-meter-legend">
+              <span>0° 立位</span>
+              <span id="upThresholdText">戻り 22°</span>
+              <span id="downThresholdText">しゃがみ 48°</span>
+              <span>90°</span>
+            </div>
+          </div>
+
+          <!-- メインアクションボタン -->
+          <div class="primary-actions">
+            <button id="startPauseBtn" class="btn btn-primary btn-xl" type="button">
+              計測開始
+            </button>
+            <button id="finishBtn" class="btn btn-secondary btn-lg" type="button" hidden>
+              終了して立位に戻る
+            </button>
+          </div>
+
+          <!-- サブアクション -->
+          <div class="secondary-actions">
+            <button id="recalibrateBtn" class="btn btn-ghost btn-sm" type="button" hidden>
+              立位の基準を再設定
+            </button>
+            <button id="undoBtn" class="btn btn-ghost btn-sm" type="button" disabled>
+              −1 取消
+            </button>
+            <button id="resetSessionBtn" class="btn btn-ghost btn-sm" type="button" disabled>
+              セットをリセット
+            </button>
+          </div>
+
+          <p id="inlineAlert" class="inline-alert" role="status" hidden></p>
+        </div>
+
+        <!-- 開始前設定カード -->
+        <div class="card settings-card">
+          <h2 class="card-title">設定</h2>
+
+          <!-- 目標回数 -->
+          <div class="setting-group">
+            <label for="targetInput" class="setting-label">目標回数</label>
+            <div class="preset-row" role="group" aria-label="目標回数のプリセット">
+              <button class="preset-btn" type="button" data-target="10">10回</button>
+              <button class="preset-btn is-selected" type="button" data-target="20">20回</button>
+              <button class="preset-btn" type="button" data-target="30">30回</button>
+              <button class="preset-btn" type="button" data-target="50">50回</button>
+            </div>
+            <div class="inline-input-row">
+              <input id="targetInput" class="number-input" type="number" inputmode="numeric" min="1" max="500" value="20" aria-label="目標回数を数値で入力">
+              <span class="input-unit">回</span>
+            </div>
+          </div>
+
+          <!-- 体重（任意） -->
+          <div class="setting-group">
+            <label for="weightInput" class="setting-label">体重（任意・カロリー計算用）</label>
+            <div class="inline-input-row">
+              <input id="weightInput" class="number-input" type="number" inputmode="decimal" min="20" max="200" step="0.5" placeholder="未入力なら60kg基準（0.4kcal/回）">
+              <span class="input-unit">kg</span>
+              <button id="clearWeightBtn" class="btn btn-ghost btn-xs" type="button">クリア</button>
+            </div>
+            <p class="setting-note" id="calorieFormulaNote">
+              ※消費カロリーは目安です。未入力時は <strong>1回あたり約0.4kcal</strong>（体重60kg・自重スクワット基準）で算出します。体重を入力すると <strong>0.4 × (体重 ÷ 60) kcal/回</strong>（5.0 METs・1回約4.5秒・補正係数1.05の概算）で算出します。
+            </p>
+          </div>
+
+          <!-- トグル設定 -->
+          <div class="toggle-list">
+            <label class="toggle-row">
+              <span>
+                <strong>通知音・目標達成音</strong>
+                <small>1回ごとに「ピッ」、達成時にファンファーレを再生</small>
+              </span>
+              <input id="soundToggle" type="checkbox" class="switch-input" checked>
+            </label>
+
+            <div class="sound-test-row">
+              <button id="testBeepBtn" class="btn btn-outline btn-xs" type="button">カウント音テスト</button>
+              <button id="testFanfareBtn" class="btn btn-outline btn-xs" type="button">達成音テスト</button>
+            </div>
+
+            <label class="toggle-row">
+              <span>
+                <strong>開始時に3秒の準備カウントダウン</strong>
+                <small>押してからポケットにしまい、立位で基準を合わせられます</small>
+              </span>
+              <input id="delayToggle" type="checkbox" class="switch-input" checked>
+            </label>
+
+            <label class="toggle-row">
+              <span>
+                <strong>計測開始と同時に誤操作ロック</strong>
+                <small>準備カウントダウン完了時に自動でロック画面にします</small>
+              </span>
+              <input id="autoLockToggle" type="checkbox" class="switch-input">
+            </label>
+
+            <label class="toggle-row">
+              <span>
+                <strong>加速度の補助フィルタ</strong>
+                <small>わずかな傾きだけの誤検知を抑えます（通常ON推奨）</small>
+              </span>
+              <input id="accelFilterToggle" type="checkbox" class="switch-input" checked>
+            </label>
+          </div>
+        </div>
+
+        <!-- テスト・PC検証・診断用パネル -->
+        <details class="card debug-details">
+          <summary class="debug-summary">テスト操作・センサー許可・動作確認（PC / 非対応端末用）</summary>
+          <div class="debug-body">
+            <div class="debug-actions">
+              <button id="requestPermissionBtn" class="btn btn-outline btn-sm" type="button">
+                センサー許可をリクエスト
+              </button>
+              <button id="manualCountBtn" class="btn btn-primary btn-sm" type="button">
+                手動で +1（テスト）
+              </button>
+            </div>
+
+            <div class="sim-box">
+              <div class="sim-header">
+                <label for="simAngleSlider">擬似傾きスライダー（PC確認用）</label>
+                <span id="simAngleValue">0°</span>
+              </div>
+              <input id="simAngleSlider" class="sim-slider" type="range" min="0" max="90" value="0">
+              <div class="sim-hint">
+                計測開始していなくても、0° → 50°以上 → 20°以下 の順にゆっくり動かすとカウント判定をテストできます。
+                <button id="simAutoRepBtn" class="btn btn-ghost btn-xs" type="button">1回分を自動シミュレート</button>
+              </div>
+            </div>
+
+            <dl class="diag-grid">
+              <div><dt>取得元</dt><dd id="diagSource">-</dd></div>
+              <div><dt>現在角度</dt><dd id="diagAngle">-</dd></div>
+              <div><dt>判定状態</dt><dd id="diagState">IDLE</dd></div>
+              <div><dt>加速度変化ピーク</dt><dd id="diagAccel">-</dd></div>
+              <div><dt>許可状態</dt><dd id="diagPerm">-</dd></div>
+              <div><dt>Wake Lock</dt><dd id="diagWake">-</dd></div>
+            </dl>
+          </div>
+        </details>
+      </section>
+
+      <!-- ==================== 記録タブ ==================== -->
+      <section id="panel-history" class="tab-panel" role="tabpanel" aria-labelledby="tab-history" hidden>
+        <div class="card">
+          <h2 class="card-title">累計記録</h2>
+          <div class="summary-grid">
+            <div class="summary-box">
+              <span class="summary-label">記録日数</span>
+              <strong id="totalDaysDisplay">0</strong>
+              <span class="summary-unit">日</span>
+            </div>
+            <div class="summary-box">
+              <span class="summary-label">累計回数</span>
+              <strong id="totalRepsDisplay">0</strong>
+              <span class="summary-unit">回</span>
+            </div>
+            <div class="summary-box">
+              <span class="summary-label">累計消費目安</span>
+              <strong id="totalKcalDisplay">0.0</strong>
+              <span class="summary-unit">kcal</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header-row">
+            <h2 class="card-title">日別の履歴</h2>
+            <button id="clearAllHistoryBtn" class="btn btn-danger-ghost btn-xs" type="button">全履歴を削除</button>
+          </div>
+          <div id="historyList" class="history-list" aria-live="polite">
+            <p class="empty-state">まだ記録がありません。計測タブでスクワットを始めましょう。</p>
+          </div>
+          <p class="setting-note history-note">
+            ※記録はこのブラウザの <code>localStorage</code> に日付（端末の現地時刻）ごとに自動保存されます。ブラウザのサイトデータを削除すると消去されます。
+          </p>
+        </div>
+      </section>
+
+      <!-- ==================== 使い方タブ ==================== -->
+      <section id="panel-guide" class="tab-panel" role="tabpanel" aria-labelledby="tab-guide" hidden>
+        <div class="card guide-card">
+          <h2 class="card-title">開始〜終了の手順</h2>
+          <ol class="step-list">
+            <li>
+              <strong>目標回数と音を確認</strong>
+              <p>「計測」タブで目標回数を選び、「カウント音テスト」で音量を確認します。</p>
+            </li>
+            <li>
+              <strong>「計測開始」を押す</strong>
+              <p>iPhone / iPad ではセンサー許可の確認ダイアログが出ます。「許可」をタップしてください。3秒カウントダウンがONなら、押したあとにポケットへ入れてまっすぐ立つだけで立位の基準角度が自動で記録されます。</p>
+            </li>
+            <li>
+              <strong>誤操作ロックを有効にする</strong>
+              <p>ポケットに入れる前に「🔒 誤操作ロック」を押しておくと、布越しや手の接触による誤タップを防げます。</p>
+            </li>
+            <li>
+              <strong>スクワットを行う</strong>
+              <p>太ももが基準から <strong>48°以上</strong> 傾くまでしゃがみ、<strong>22°以下</strong> に戻ると「ピッ」と鳴って1回カウントされます。目標回数に達すると達成音（ファンファーレ）が鳴ります。</p>
+            </li>
+            <li>
+              <strong>解除して終了</strong>
+              <p>ロック画面のスライダーを右端までスライドして解除し、「終了して立位に戻る」を押します。回数は1回ごとに自動で今日の記録へ保存されます。</p>
+            </li>
+          </ol>
+        </div>
+
+        <div class="card guide-card">
+          <h2 class="card-title">ポケットの入れ方</h2>
+          <ul class="bullet-list">
+            <li><strong>向きは自由：</strong>画面の表裏・上下が逆でも動作します。計測開始時に立位の姿勢を基準（0°）として覚えるためです。</li>
+            <li><strong>前ポケット推奨：</strong>太ももの前側ポケットが最も角度変化を正確に拾えます。なるべく緩すぎないズボンが安定します。</li>
+            <li><strong>途中でずれた場合：</strong>スマホの向きが大きく変わってしまったら、ロックを解除して「立位の基準を再設定」を押してください。</li>
+          </ul>
+        </div>
+
+        <div class="card guide-card">
+          <h2 class="card-title">スリープ防止・音に関する注意点</h2>
+          <ul class="bullet-list">
+            <li><strong>画面スリープ防止（Wake Lock）：</strong>計測中は画面が消えないよう自動で制御します。省電力モードや一部ブラウザでは動作しない場合があるため、その際は端末の「自動ロック」時間を長めに設定してください。</li>
+            <li><strong>バックグラウンド復帰：</strong>他アプリから戻った際もスリープ防止を自動で再取得します。画面オフ・アプリ切り替え中はセンサー計測が止まるため、開いたままにしてお使いください。</li>
+            <li><strong>音が出ないとき：</strong>iPhoneの消音スイッチ（マナーモード）がONだとWeb Audioの音が出ないことがあります。マナーモードを解除するか、Bluetoothイヤホンを接続するとポケット越しでも聞き取りやすくなります。</li>
+            <li><strong>HTTPSが必須：</strong>モーションセンサーとWake LockはHTTPS（または <code>localhost</code>）でのみ動作します。GitHub Pagesに配置して開いてください。</li>
+          </ul>
+        </div>
+
+        <div class="card guide-card">
+          <h2 class="card-title">感度を微調整したいとき</h2>
+          <p class="guide-text">
+            浅いスクワットを拾いたい・誤カウントを減らしたい場合は、<code>app.js</code> 先頭の <code>CONFIG</code> 定数を調整してください。
+          </p>
+          <ul class="bullet-list">
+            <li><code>DOWN_THRESHOLD_DEG</code>（既定: 48°）：しゃがみ判定の角度。浅めなら 38〜42°、深めなら 55〜60°。</li>
+            <li><code>UP_THRESHOLD_DEG</code>（既定: 22°）：立ち上がり判定の角度。</li>
+            <li><code>MIN_REP_DURATION_MS</code>（既定: 750ms）：1回あたりの最短時間。歩行の揺れ防止。</li>
+            <li><code>USE_ACCEL_FILTER</code>：傾きのみで判定したい場合は <code>false</code>（UIのトグルからも切替可能）。</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <span>スクワットカウンター • オフライン対応PWA</span>
+    </footer>
+  </div>
+
+  <!-- ==================== 誤操作防止ロックオーバーレイ ==================== -->
+  <div id="lockOverlay" class="lock-overlay" role="dialog" aria-modal="true" aria-label="ポケット誤操作防止ロック中" hidden>
+    <div class="lock-inner">
+      <div class="lock-top-status">
+        <span class="lock-badge">🔒 誤操作防止ロック中</span>
+        <span id="lockWakeStatus" class="lock-sub-badge">Wake Lock ON</span>
+      </div>
+
+      <div class="lock-count-area">
+        <div id="lockPhaseText" class="lock-phase">計測中</div>
+        <div id="lockCountDisplay" class="lock-count-number">0</div>
+        <div class="lock-target">目標 <span id="lockTargetDisplay">20</span> 回 ・ <span id="lockKcalDisplay">0.0</span> kcal</div>
+        <div class="lock-angle-pill">傾き <strong id="lockAngleDisplay">--</strong>°</div>
+      </div>
+
+      <div class="unlock-area">
+        <div id="slideUnlockTrack" class="slide-track" aria-label="右へスライドしてロックを解除">
+          <div id="slideUnlockFill" class="slide-fill"></div>
+          <span class="slide-label">スライドして解除 →</span>
+          <button id="slideUnlockKnob" class="slide-knob" type="button" aria-label="スライド解除ハンドル">
+            <span aria-hidden="true">❯</span>
+          </button>
+        </div>
+
+        <button id="holdUnlockBtn" class="hold-unlock-btn" type="button">
+          <span id="holdUnlockFill" class="hold-unlock-fill"></span>
+          <span class="hold-unlock-label">またはここを1.5秒長押しで解除</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
